@@ -1,0 +1,677 @@
+````md
+# Alembic Migrations – Complete Detailed Notes (Single File)
+
+## Table of Contents
+
+1. Introduction
+2. Why Alembic is Needed
+3. Core Concepts
+4. Project Structure
+5. Installation with uv
+6. Initialize Alembic
+7. Important Files Explained
+8. SQLite Practice Setup
+9. First Model Example
+10. Migration Workflow
+11. Essential Commands
+12. Real Practice Examples
+13. Upgrade vs Revision
+14. current vs head
+15. Downgrade Concepts
+16. Why “Target database is not up to date”
+17. Git Best Practices
+18. DB URL Security
+19. DBeaver + SQLite
+20. Migration File Anatomy
+21. Prisma db pull Comparison
+22. Common Errors
+23. Interview Questions
+24. Best Practices
+25. Cheat Sheet
+26. Final Summary
+
+---
+
+# 1. Introduction
+
+Alembic is a **database migration tool for SQLAlchemy**.
+
+It helps manage schema changes over time.
+
+Examples:
+
+- Create tables
+- Add columns
+- Remove columns
+- Rename columns
+- Add indexes
+- Foreign keys
+- Rollbacks
+
+Think of Alembic as:
+
+> Git for your database schema.
+
+---
+
+# 2. Why Alembic is Needed
+
+Without Alembic:
+
+- Manual SQL changes
+- No schema history
+- Difficult teamwork
+- Hard deployments
+- Risky production updates
+
+With Alembic:
+
+- Versioned schema changes
+- Team synchronization
+- Safe deployments
+- Rollbacks possible
+- Traceable history
+
+---
+
+# 3. Core Concepts
+
+Your project has 3 states:
+
+```text
+models.py          -> desired schema
+migration files    -> schema history
+database           -> actual current schema
+````
+
+Alembic keeps all three aligned.
+
+---
+
+# 4. Project Structure
+
+```text
+project/
+│── migrations/
+│   ├── env.py
+│   ├── versions/
+│   └── script.py.mako
+│
+│── models.py
+│── alembic.ini
+│── pyproject.toml
+│── test.db
+```
+
+---
+
+# 5. Installation with uv
+
+```bash
+uv add sqlalchemy alembic
+```
+
+---
+
+# 6. Initialize Alembic
+
+Default folder:
+
+```bash
+uv run alembic init alembic
+```
+
+Custom folder:
+
+```bash
+uv run alembic init migrations
+```
+
+Creates:
+
+```text
+migrations/
+alembic.ini
+```
+
+---
+
+# 7. Important Files Explained
+
+## alembic.ini
+
+Configuration file.
+
+Example:
+
+```ini
+script_location = %(here)s/migrations
+sqlalchemy.url = sqlite:///test.db
+```
+
+---
+
+## migrations/env.py
+
+Connects Alembic with SQLAlchemy models.
+
+Example:
+
+```python
+from models import Base
+target_metadata = Base.metadata
+```
+
+---
+
+## migrations/versions/
+
+Stores migration history files.
+
+Example:
+
+```text
+001_create_users.py
+002_add_email.py
+003_add_pincode.py
+```
+
+---
+
+# 8. SQLite Practice Setup
+
+Best for learning because no DB install required.
+
+In `alembic.ini`
+
+```ini
+sqlalchemy.url = sqlite:///test.db
+```
+
+Creates:
+
+```text
+test.db
+```
+
+---
+
+# 9. First Model Example
+
+Create `models.py`
+
+```python
+from sqlalchemy import Column, Integer, String
+from sqlalchemy.orm import DeclarativeBase
+
+class Base(DeclarativeBase):
+    pass
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(100))
+```
+
+---
+
+# 10. Migration Workflow
+
+```text
+Change model
+↓
+Create migration
+↓
+Apply migration
+↓
+Repeat
+```
+
+---
+
+# 11. Essential Commands
+
+## Create Migration
+
+```bash
+uv run alembic revision --autogenerate -m "message"
+```
+
+## Apply Latest
+
+```bash
+uv run alembic upgrade head
+```
+
+## Rollback One Step
+
+```bash
+uv run alembic downgrade -1
+```
+
+## Show Current DB Version
+
+```bash
+uv run alembic current
+```
+
+## Show Latest Migration
+
+```bash
+uv run alembic heads
+```
+
+## Full History
+
+```bash
+uv run alembic history
+```
+
+---
+
+# 12. Real Practice Examples
+
+---
+
+## Create First Table
+
+```bash
+uv run alembic revision --autogenerate -m "create users table"
+uv run alembic upgrade head
+```
+
+---
+
+## Add New Column
+
+Update model:
+
+```python
+email = Column(String(200))
+```
+
+Then:
+
+```bash
+uv run alembic revision --autogenerate -m "add email column"
+uv run alembic upgrade head
+```
+
+---
+
+## Remove Column
+
+Delete from model:
+
+```python
+email = Column(...)
+```
+
+Then:
+
+```bash
+uv run alembic revision --autogenerate -m "remove email column"
+uv run alembic upgrade head
+```
+
+---
+
+# 13. Upgrade vs Revision
+
+## revision
+
+Creates migration file.
+
+```bash
+alembic revision --autogenerate -m "msg"
+```
+
+## upgrade
+
+Applies migration to DB.
+
+```bash
+alembic upgrade head
+```
+
+---
+
+# 14. current vs head
+
+## current
+
+What database has applied.
+
+```bash
+alembic current
+```
+
+## head
+
+Latest migration file available.
+
+```bash
+alembic heads
+```
+
+Example:
+
+```text
+current = abc123
+head    = xyz789
+```
+
+Means DB is behind.
+
+---
+
+# 15. Downgrade Concepts
+
+Rollback one step:
+
+```bash
+alembic downgrade -1
+```
+
+Rollback to base:
+
+```bash
+alembic downgrade base
+```
+
+Important:
+
+* DB changes backward
+* Migration files remain
+
+---
+
+# 16. Why “Target database is not up to date”
+
+This was the main learning.
+
+Example:
+
+```text
+Migration files:
+001
+002
+003
+
+Database currently at:
+002
+```
+
+Now trying:
+
+```bash
+alembic revision --autogenerate
+```
+
+Fails because DB not at latest.
+
+Fix:
+
+```bash
+alembic upgrade head
+```
+
+Then generate next migration.
+
+---
+
+# 17. Git Best Practices
+
+## Commit These
+
+```text
+migrations/
+migration files
+models.py
+alembic.ini (if safe)
+```
+
+## Do NOT Commit
+
+```text
+test.db
+.venv/
+.env
+__pycache__/
+```
+
+---
+
+## .gitignore
+
+```gitignore
+.venv/
+.env
+*.db
+__pycache__/
+*.pyc
+```
+
+---
+
+# 18. DB URL Security
+
+## Safe
+
+```text
+sqlite:///test.db
+```
+
+or env vars.
+
+## Unsafe
+
+```text
+postgresql://admin:password@prod-server/db
+```
+
+---
+
+## Recommended env.py
+
+```python
+import os
+
+config.set_main_option(
+    "sqlalchemy.url",
+    os.getenv("DATABASE_URL", "sqlite:///test.db")
+)
+```
+
+---
+
+# 19. DBeaver + SQLite
+
+Connect `test.db`
+
+Steps:
+
+1. Open DBeaver
+2. New Connection
+3. Choose SQLite
+4. Select `test.db`
+
+You can inspect:
+
+* users
+* alembic_version
+
+---
+
+# 20. Migration File Anatomy
+
+Example:
+
+```python
+def upgrade():
+    op.add_column(
+        "users",
+        sa.Column("email", sa.String())
+    )
+
+def downgrade():
+    op.drop_column("users", "email")
+```
+
+---
+
+# 21. Prisma db pull Comparison
+
+Prisma has:
+
+```bash
+prisma db pull
+```
+
+This introspects DB and updates schema.
+
+Alembic has **no exact equivalent**.
+
+Alembic philosophy:
+
+```text
+Models -> Migration -> DB
+```
+
+Closest tools:
+
+* sqlacodegen
+* SQLAlchemy reflection
+
+---
+
+# 22. Common Errors
+
+---
+
+## Path doesn't exist: alembic
+
+Fix:
+
+```ini
+script_location = %(here)s/migrations
+```
+
+---
+
+## Target database is not up to date
+
+Fix:
+
+```bash
+alembic upgrade head
+```
+
+---
+
+## No changes detected
+
+Cause:
+
+* target_metadata missing
+* models not imported
+* no schema change
+
+---
+
+# 23. Interview Questions
+
+## Why Alembic?
+
+Version-controlled DB schema changes.
+
+## Why current != head?
+
+Pending migrations.
+
+## Why commit migrations?
+
+They are DB history.
+
+## Why upgrade before next revision?
+
+To avoid incorrect diffs.
+
+## What is alembic_version table?
+
+Stores current applied revision.
+
+---
+
+# 24. Best Practices
+
+1. One logical change = one migration
+2. Always review migration file
+3. Test upgrade locally
+4. Use env vars for secrets
+5. Avoid editing old production migrations
+6. Use clear messages
+7. Keep DB at head before new revision
+
+---
+
+# 25. Cheat Sheet
+
+```bash
+uv add sqlalchemy alembic
+
+uv run alembic init migrations
+
+uv run alembic revision --autogenerate -m "msg"
+
+uv run alembic upgrade head
+
+uv run alembic downgrade -1
+
+uv run alembic current
+
+uv run alembic heads
+
+uv run alembic history
+```
+
+---
+
+# 26. Final Summary
+
+Alembic = Git for database schema.
+
+```text
+Migration file = commit
+Database version = checked out commit
+upgrade head = move forward
+downgrade -1 = rollback
+```
+
+Golden Workflow:
+
+```text
+Change model
+↓
+revision
+↓
+upgrade head
+↓
+repeat
+```
+
+Most Important Lesson:
+
+> Never create new autogenerate migrations while DB is behind latest head.
+
+Always keep:
+
+```text
+current == head
+```
+
+Then generate next migration.
+
+```
+```
